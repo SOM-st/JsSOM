@@ -23,6 +23,7 @@
 
 import { Primitives } from './Primitives.js';
 import { universe } from '../vm/Universe.js';
+import { integerFromDouble } from '../vmobjects/numbers.js';
 
 function _asInteger(_frame, args) {
   return args[0].primAsInteger();
@@ -64,9 +65,18 @@ function _lessThan(_frame, args) {
   return args[0].primLessThan(args[1]);
 }
 
+/** Equal numbers need equal hashes, and the hash of an integer is the integer itself. */
+function _hashcode(_frame, args) {
+  const val = args[0].getEmbeddedDouble();
+  if (Number.isInteger(val)) {
+    return integerFromDouble(val);
+  }
+  const bits = new Int32Array(Float64Array.of(val).buffer);
+  return universe.newInteger((bits[0] ^ bits[1]) | 0);
+}
+
 function _round(_frame, args) {
-  const intVal = Math.round(args[0].getEmbeddedDouble());
-  return universe.newInteger(intVal);
+  return integerFromDouble(Math.round(args[0].getEmbeddedDouble()));
 }
 
 function _sin(_frame, args) {
@@ -98,6 +108,8 @@ class DoublePrimitives extends Primitives {
     this.installInstancePrimitive('//', _doubleDiv);
     this.installInstancePrimitive('%', _mod);
     this.installInstancePrimitive('=', _equals);
+    this.installInstancePrimitive('==', _equals, true);
+    this.installInstancePrimitive('hashcode', _hashcode, true);
     this.installInstancePrimitive('<', _lessThan);
     this.installInstancePrimitive('sin', _sin);
     this.installInstancePrimitive('cos', _cos);
