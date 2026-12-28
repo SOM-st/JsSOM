@@ -88,7 +88,7 @@ export class SInteger extends SAbstractObject {
 
   primMultiply(right) {
     if (right instanceof SBigInteger) {
-      return intOrBigInt(right.getEmbeddedBigInteger().multiply(this.intVal), universe);
+      return intOrBigInt(right.getEmbeddedBigInteger() * BigInt(this.intVal), universe);
     }
     if (right instanceof SDouble) {
       return this.toDouble().primMultiply(right);
@@ -111,25 +111,25 @@ export class SInteger extends SAbstractObject {
 
   primIntDiv(right) {
     if (right instanceof SBigInteger) {
-      const result = BigInt(this.intVal).divide(right.getEmbeddedBigInteger());
-      return universe.newBigInteger(result);
+      return intOrBigInt(BigInt(this.intVal) / right.getEmbeddedBigInteger(), universe);
     }
     if (right instanceof SDouble) {
       return this.toDouble().primIntDiv(right);
     }
-    const result = Math.floor(this.intVal / right.getEmbeddedInteger());
-    return universe.newInteger(result);
+    const r = right.getEmbeddedInteger();
+    checkDivisor(r);
+    return intOrBigInt(Math.floor(this.intVal / r), universe);
   }
 
   primModulo(right) {
     if (right instanceof SBigInteger) {
-      const result = BigInt(this.intVal).mod(right.getEmbeddedBigInteger());
-      return universe.newBigInteger(result);
+      return bigIntModulo(BigInt(this.intVal), right.getEmbeddedBigInteger());
     }
     if (right instanceof SDouble) {
       return this.toDouble().primModulo(right);
     }
     const r = right.getEmbeddedInteger();
+    checkDivisor(r);
     // Java has Math.floorMod, JavaScript can use this
     // but it is likely to be very inefficient
     const result = Math.floor(((this.intVal % r) + r) % r);
@@ -142,8 +142,7 @@ export class SInteger extends SAbstractObject {
     }
 
     if (right instanceof SBigInteger) {
-      const r = Number(BigInt.asUintN(53, right.getEmbeddedBigInteger()));
-      return universe.newInteger(this.intVal & r);
+      return intOrBigInt(BigInt(this.intVal) & right.getEmbeddedBigInteger(), universe);
     }
 
     notYetImplemented(); // not supported by the library and, not sure what semantics should be
@@ -152,9 +151,7 @@ export class SInteger extends SAbstractObject {
 
   primEquals(right) {
     let result;
-    if (right instanceof SBigInteger) {
-      result = BigInt(this.intVal).equals(right.getEmbeddedBigInteger());
-    } else if (right instanceof SDouble) {
+    if (right instanceof SDouble) {
       result = this.intVal === right.getEmbeddedDouble();
     } else if (right instanceof SInteger) {
       result = this.intVal === right.getEmbeddedInteger();
@@ -173,6 +170,26 @@ export class SInteger extends SAbstractObject {
   prim32BitSignedValue() {
     return universe.newInteger(this.intVal | 0);
   }
+}
+
+function checkDivisor(divisor) {
+  if (Number(divisor) === 0) {
+    universe.errorExit('Division by zero.');
+  }
+}
+
+/** The result has the sign of the divisor, as for SInteger. */
+function bigIntModulo(left, right) {
+  checkDivisor(right);
+  return intOrBigInt(((left % right) + right) % right, universe);
+}
+
+/** Convert a JavaScript number without fractional part to a SOM integer. */
+export function integerFromDouble(val) {
+  if (!Number.isFinite(val)) {
+    universe.errorExit(`Cannot convert ${val} to an Integer.`);
+  }
+  return intOrBigInt(val, universe);
 }
 
 function asFloat(obj) {
@@ -212,7 +229,7 @@ export class SDouble extends SAbstractObject {
 
   primAsInteger() {
     const val = this.doubleVal > 0 ? Math.floor(this.doubleVal) : Math.ceil(this.doubleVal);
-    return universe.newInteger(val);
+    return integerFromDouble(val);
   }
 
   primAsString() {
@@ -232,7 +249,9 @@ export class SDouble extends SAbstractObject {
   }
 
   primIntDiv(right) {
-    return universe.newInteger(Math.floor(this.doubleVal / asFloat(right)));
+    const r = asFloat(right);
+    checkDivisor(r);
+    return integerFromDouble(Math.floor(this.doubleVal / r));
   }
 
   primModulo(right) {
@@ -240,7 +259,8 @@ export class SDouble extends SAbstractObject {
   }
 
   primEquals(right) {
-    return this.doubleVal === asFloat(right) ? universe.trueObject : universe.falseObject;
+    const isNumber = right instanceof SDouble || right instanceof SInteger || right instanceof SBigInteger;
+    return isNumber && this.doubleVal === asFloat(right) ? universe.trueObject : universe.falseObject;
   }
 
   primLessThan(right) {
@@ -282,7 +302,7 @@ export class SBigInteger extends SAbstractObject {
 
   primAdd(right) {
     if (right instanceof SBigInteger) {
-      return universe.newBigInteger(right.getEmbeddedBigInteger() + this.bigIntVal);
+      return intOrBigInt(right.getEmbeddedBigInteger() + this.bigIntVal, universe);
     }
     if (right instanceof SDouble) {
       return universe.newDouble(Number(this.bigIntVal) + right.getEmbeddedDouble());
@@ -299,7 +319,7 @@ export class SBigInteger extends SAbstractObject {
     } else {
       result = this.bigIntVal - BigInt(right.getEmbeddedInteger());
     }
-    return universe.newBigInteger(result);
+    return intOrBigInt(result, universe);
   }
 
   primMultiply(right) {
@@ -311,7 +331,7 @@ export class SBigInteger extends SAbstractObject {
     } else {
       result = this.bigIntVal * BigInt(right.getEmbeddedInteger());
     }
-    return universe.newBigInteger(result);
+    return intOrBigInt(result, universe);
   }
 
   primDoubleDiv(right) {
@@ -334,21 +354,21 @@ export class SBigInteger extends SAbstractObject {
     } else if (right instanceof SDouble) {
       return universe.newDouble(Number(this.bigIntVal)).primIntDiv(right);
     } else {
-      result = this.bigIntVal / BigInt(right.getEmbeddedInteger());
+      const r = right.getEmbeddedInteger();
+      checkDivisor(r);
+      result = this.bigIntVal / BigInt(r);
     }
-    return universe.newBigInteger(result);
+    return intOrBigInt(result, universe);
   }
 
   primModulo(right) {
-    let result;
     if (right instanceof SBigInteger) {
-      result = this.bigIntVal % right.getEmbeddedBigInteger();
-    } else if (right instanceof SDouble) {
-      return universe.newDouble(Number(this.bigIntVal)).primModulo(right);
-    } else {
-      result = this.bigIntVal % right.getEmbeddedInteger();
+      return bigIntModulo(this.bigIntVal, right.getEmbeddedBigInteger());
     }
-    return universe.newBigInteger(result);
+    if (right instanceof SDouble) {
+      return universe.newDouble(Number(this.bigIntVal)).primModulo(right);
+    }
+    return bigIntModulo(this.bigIntVal, BigInt(right.getEmbeddedInteger()));
   }
 
   primAnd(right) {

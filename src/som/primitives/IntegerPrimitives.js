@@ -21,7 +21,7 @@
  */
 // @ts-check
 
-import { intOrBigInt, isInIntRange } from '../../lib/platform.js';
+import { intOrBigInt } from '../../lib/platform.js';
 
 import { SBigInteger, SInteger } from '../vmobjects/numbers.js';
 import { Primitives } from './Primitives.js';
@@ -37,18 +37,41 @@ function toNumber(val) {
   return val.getEmbeddedInteger();
 }
 
+function toBigInt(val) {
+  if (val instanceof SBigInteger) {
+    return val.getEmbeddedBigInteger();
+  }
+  return BigInt(val.getEmbeddedInteger());
+}
+
 function _asString(_frame, args) {
   return args[0].primAsString();
 }
 
+/** The square root rounded down, using Newton's method. */
+function bigIntSqrt(val) {
+  let x = 1n << BigInt(Math.ceil(val.toString(2).length / 2));
+  while (true) {
+    const next = (x + val / x) / 2n;
+    if (next >= x) {
+      return x;
+    }
+    x = next;
+  }
+}
+
 function _sqrt(_frame, args) {
   const rcvr = args[0];
+
   if (rcvr instanceof SBigInteger) {
-    const res = Math.sqrt(rcvr.getEmbeddedBigInteger());
-    if (res === BigInt(Math.floor(Number(res)))) {
-      return universe.newBigInteger(res);
+    const val = rcvr.getEmbeddedBigInteger();
+    if (val > 0n) {
+      const root = bigIntSqrt(val);
+      if (root * root === val) {
+        return intOrBigInt(root, universe);
+      }
     }
-    return universe.newDouble(Number(res));
+    return universe.newDouble(Math.sqrt(Number(val)));
   }
 
   const res = Math.sqrt(rcvr.getEmbeddedInteger());
@@ -114,15 +137,25 @@ function _fromString(_frame, args) {
 
 function _leftShift(_frame, args) {
   const r = toNumber(args[1]);
-  const l = toNumber(args[0]);
-
-  const result = l << r;
-  if (Math.floor(l) !== l || !isInIntRange(result) || !isInIntRange(l * 2 ** r)) {
-    let big = BigInt(l);
-    big *= BigInt(2 ** r);
-    return universe.newBigInteger(big);
+  if (r < 0) {
+    universe.errorExit('Negative shift.');
   }
-  return universe.newInteger(result);
+
+  if (args[0] instanceof SInteger && r < 32) {
+    // the result is exact, because it has at most 31 significant bits
+    return intOrBigInt(args[0].getEmbeddedInteger() * 2 ** r, universe);
+  }
+
+  let result;
+  try {
+    result = toBigInt(args[0]) << BigInt(r);
+  } catch (e) {
+    if (e instanceof RangeError) {
+      universe.errorExit('Shift too big.');
+    }
+    throw e;
+  }
+  return intOrBigInt(result, universe);
 }
 
 function _bitXor(_frame, args) {
@@ -138,7 +171,7 @@ function _bitXor(_frame, args) {
   }
 
   if (left instanceof SBigInteger && right instanceof SBigInteger) {
-    return universe.newBigInteger(left.getEmbeddedBigInteger() ^ right.getEmbeddedBigInteger());
+    return intOrBigInt(left.getEmbeddedBigInteger() ^ right.getEmbeddedBigInteger(), universe);
   }
 
   if (left instanceof SBigInteger && right instanceof SInteger) {
@@ -149,9 +182,14 @@ function _bitXor(_frame, args) {
 }
 
 function _rem(_frame, args) {
-  const right = args[1];
-  const left = args[0];
-  return universe.newInteger(left.getEmbeddedInteger() % right.getEmbeddedInteger());
+  const [left, right] = args;
+  if (right instanceof SInteger && right.getEmbeddedInteger() === 0) {
+    universe.errorExit('Division by zero.');
+  }
+  if (left instanceof SInteger && right instanceof SInteger) {
+    return universe.newInteger(left.getEmbeddedInteger() % right.getEmbeddedInteger());
+  }
+  return intOrBigInt(toBigInt(left) % toBigInt(right), universe);
 }
 
 function _as32BitUnsignedValue(_frame, args) {
@@ -162,10 +200,22 @@ function _as32BitSignedValue(_frame, args) {
   return args[0].prim32BitSignedValue();
 }
 
+/** Negative numbers are treated as 64-bit integers, as in other SOM implementations. */
 function _unsignedRightShift(_frame, args) {
   const right = toNumber(args[1]);
-  const left = toNumber(args[0]);
-  return universe.newInteger(left >>> right);
+  if (right < 0) {
+    universe.errorExit('Negative shift.');
+  }
+
+  if (args[0] instanceof SInteger && args[0].getEmbeddedInteger() >= 0) {
+    return universe.newInteger(right > 31 ? 0 : args[0].getEmbeddedInteger() >>> right);
+  }
+
+  const left = toBigInt(args[0]);
+  if (right === 0) {
+    return args[0];
+  }
+  return intOrBigInt((left < 0n ? BigInt.asUintN(64, left) : left) >> BigInt(right), universe);
 }
 
 function _asDouble(_frame, args) {

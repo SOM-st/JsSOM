@@ -21,7 +21,7 @@
  */
 // @ts-check
 
-import { Primitives } from './Primitives.js';
+import { checkedIndex, Primitives } from './Primitives.js';
 import { universe } from '../vm/Universe.js';
 import { SObject } from '../vmobjects/SObject.js';
 import { SArray } from '../vmobjects/SArray.js';
@@ -106,20 +106,25 @@ function _performWithArgumentsInSuperclass(frame, args) {
 }
 
 function _instVarAt(_frame, args) {
-  const idx = args[1];
-  return args[0].getField(idx.getEmbeddedInteger() - 1);
+  const rcvr = args[0];
+  return rcvr.getField(checkedIndex(args[1], rcvr.getNumberOfFields()));
 }
 
 function _instVarAtPut(_frame, args) {
   const val = args[2];
-  const idx = args[1];
-  args[0].setField(idx.getEmbeddedInteger() - 1, val);
-  return args[0];
+  const rcvr = args[0];
+  rcvr.setField(checkedIndex(args[1], rcvr.getNumberOfFields()), val);
+  return rcvr;
 }
 
 function _instVarNamed(_frame, args) {
   const rcvr = args[0];
   const i = rcvr.getFieldIndex(args[1]);
+  if (i === -1) {
+    universe.errorExit(
+      `No such field '${args[1].getEmbeddedString()}' in class ${rcvr.getClass().getName().getString()}`
+    );
+  }
   return rcvr.getField(i);
 }
 

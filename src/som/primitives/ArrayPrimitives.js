@@ -22,19 +22,19 @@
 // @ts-check
 
 import { universe } from '../vm/Universe.js';
-import { Primitives } from './Primitives.js';
+import { checkedIndex, Primitives } from './Primitives.js';
 
 function _at(_frame, args) {
-  const i = args[1];
-  return args[0].getIndexableField(i.getEmbeddedInteger() - 1);
+  const array = args[0];
+  return array.getIndexableField(checkedIndex(args[1], array.getNumberOfIndexableFields()));
 }
 
 function _atPut(_frame, args) {
   const value = args[2];
-  const index = args[1];
+  const array = args[0];
 
-  args[0].setIndexableField(index.getEmbeddedInteger() - 1, value);
-  return args[0];
+  array.setIndexableField(checkedIndex(args[1], array.getNumberOfIndexableFields()), value);
+  return array;
 }
 
 function _length(_frame, args) {
