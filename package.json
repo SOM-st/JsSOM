@@ -14,12 +14,12 @@
   "license": "MIT",
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "eslint": "10.2.1",
-    "eslint-config-prettier": "10.1.8",
-    "eslint-plugin-prettier": "5.5.5",
-    "globals": "17.6.0",
-    "prettier": "3.8.3",
-    "typescript-eslint": "8.59.3"
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-prettier": "5.5.7",
+    "globals": "17.15.1",
+    "prettier": "3.10.3",
+    "typescript-eslint": "8.78.0"
   },
   "scripts": {
     "browserify": "mkdir -p build && npm run core-lib && npm run browserify:main && npm run browserify:som-core && npm run browserify:core-lib-loader",
