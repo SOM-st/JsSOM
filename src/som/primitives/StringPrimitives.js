@@ -64,6 +64,28 @@ function _substring(_frame, args) {
   return universe.newString(string.substring(s, e));
 }
 
+function substringOrError(frame, rcvr, start, end) {
+  const s = start.getEmbeddedInteger();
+  const e = end.getEmbeddedInteger();
+  const string = rcvr.getEmbeddedString();
+
+  if (e <= string.length && s > 0 && s <= e) {
+    return universe.newString(string.substring(s - 1, e));
+  }
+
+  const msg = `Attempting to index string out of its bounds (start: ${s} end: ${e} length: ${string.length})`;
+  rcvr.send('error:', frame, [rcvr, universe.newString(msg)]);
+  return rcvr;
+}
+
+function _substringFromTo(frame, args) {
+  return substringOrError(frame, args[0], args[1], args[2]);
+}
+
+function _charAt(frame, args) {
+  return substringOrError(frame, args[0], args[1], args[1]);
+}
+
 function _hashcode(_frame, args) {
   const s = args[0].getEmbeddedString();
 
@@ -118,6 +140,8 @@ class StringPrimitives extends Primitives {
     this.installInstancePrimitive('length', _length);
     this.installInstancePrimitive('=', _equals);
     this.installInstancePrimitive('primSubstringFrom:to:', _substring);
+    this.installInstancePrimitive('substringFrom:to:', _substringFromTo);
+    this.installInstancePrimitive('charAt:', _charAt);
     this.installInstancePrimitive('hashcode', _hashcode);
     this.installInstancePrimitive('isWhiteSpace', _isWhiteSpace);
     this.installInstancePrimitive('isLetters', _isLetters);
