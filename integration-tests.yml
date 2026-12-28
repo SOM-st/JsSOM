@@ -1,3 +1,5 @@
+version: 4
+
 known_failures: []
 
 
@@ -11,7 +13,8 @@ failing_as_unspecified:
   - Tests/array_at_negative_idx_err.som
   - Tests/array_at_put_idx0_err.som
   - Tests/array_at_put_idx2_err.som
-  - Tests/call2.som
+  # the error is reported correctly, but the test also expects a stack trace
+  - Tests/array_at_put_idx_err.som
 
   # I think this one is about E vs e, but maybe also double rendering and e+59 or e59
   - Tests/double2.som
@@ -23,7 +26,6 @@ failing_as_unspecified:
   # or 1.8446744073709552e19 are both valid options
   - Tests/integer_asdouble.som
 
-
   # I think IEEE allows for infinities here, and we probably want that
   - Tests/double3.som
   - Tests/double4.som
@@ -34,10 +36,6 @@ failing_as_unspecified:
   - Tests/double9.som
   - Tests/double11.som
   - Tests/double13.som
-
-  # Java seems to do some rounding in the transition, but it's also requiring bigints
-  - Tests/double_asinteger.som
-
 
   - Tests/double_double_div_err.som
   - Tests/double_double_div_zero_err1.som
@@ -54,13 +52,8 @@ failing_as_unspecified:
   - Tests/fromstring_double_err.som
   - Tests/fromstring_err.som
 
-  - Tests/hashcode2.som
-
   - Tests/inst_var_at_bad_idx.som
   - Tests/inst_var_at_put_bad_idx.som
-
-  - Tests/instance_fields_overlap/test.som
-  - Tests/instance_fields_overlap2.som
 
   - Tests/int5.som
   - Tests/int8.som
@@ -88,7 +81,6 @@ failing_as_unspecified:
 
   - Tests/int_double_div_err.som
   - Tests/int_double_div_zero_err.som
-  - Tests/int_modulus.som
   - Tests/int_modulus_err.som
 
   - Tests/load_string.som
@@ -99,15 +91,11 @@ failing_as_unspecified:
   - Tests/nested_backtrace1.som
   - Tests/nested_backtrace2.som
 
-  - Tests/obj2.som
-
   - Tests/perform_string.som
   - Tests/perform_witharguments_wrong.som
 
   - Tests/remainder_zero.som
-  - Tests/round.som
 
-  - Tests/shift_right.som
   - Tests/shift_right_too_big.som
   - Tests/shift_right_type_err.som
 
@@ -119,11 +107,6 @@ failing_as_unspecified:
 
   - Tests/test_literals_limit_1.som
   - Tests/test_literals_limit_2.som
-  - Tests/unknown_field_write.som
-
-  # This should be specified so that the "set" of fields cannot be changed reflectively
-  # they obtained array can be changed, but it is expected to have no effect.
-  - Tests/mutate_fields.som
 
   # error messages not specified
   - Tests/instance_fields_overlap/test.som
@@ -137,8 +120,7 @@ failing_as_unspecified:
 
 
 unsupported:
-  # JS doesn't have a sqrt implementation for BigIntegers
-  - Tests/int26.som
+  # expects an Integer for 2^199 sqrt, even though it is not a perfect square
   - Tests/int29.som
 
 
