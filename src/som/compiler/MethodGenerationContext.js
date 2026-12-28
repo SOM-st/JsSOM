@@ -118,18 +118,8 @@ export class MethodGenerationContext {
     this.argNames.push(arg);
   }
 
-  addArgumentIfAbsent(arg) {
-    if (this.argNames.indexOf(arg) !== -1) {
-      return;
-    }
-    this.addArgument(arg);
-  }
-
-  addLocalIfAbsent(local) {
-    if (this.localNames.indexOf(local) !== -1) {
-      return;
-    }
-    this.addLocal(local);
+  hasArgOrLocal(name) {
+    return this.argNames.includes(name) || this.localNames.includes(name);
   }
 
   addLocal(local) {

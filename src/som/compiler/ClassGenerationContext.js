@@ -30,6 +30,8 @@ export class ClassGenerationContext {
     this.instanceMethods = [];
     this.classFields = [];
     this.classMethods = [];
+    this.numSuperInstanceFields = 0;
+    this.numSuperClassFields = 0;
   }
 
   setName(symbol) {
@@ -46,10 +48,12 @@ export class ClassGenerationContext {
 
   setInstanceFieldsOfSuper(fieldNames) {
     this.instanceFields = this.instanceFields.concat(fieldNames.getIndexableFields());
+    this.numSuperInstanceFields = this.instanceFields.length;
   }
 
   setClassFieldsOfSuper(fieldNames) {
     this.classFields = this.classFields.concat(fieldNames.getIndexableFields());
+    this.numSuperClassFields = this.classFields.length;
   }
 
   addInstanceMethod(method) {
@@ -78,6 +82,15 @@ export class ClassGenerationContext {
 
   getFieldIndex(symbol) {
     return (this.classSide ? this.classFields : this.instanceFields).indexOf(symbol);
+  }
+
+  /** Is the field defined in the class itself, i.e., not in a superclass? */
+  isOwnField(symbol) {
+    return this.getFieldIndex(symbol) >= (this.classSide ? this.numSuperClassFields : this.numSuperInstanceFields);
+  }
+
+  hasMethod(signature) {
+    return (this.classSide ? this.classMethods : this.instanceMethods).some((m) => m.getSignature() === signature);
   }
 
   isClassSide() {

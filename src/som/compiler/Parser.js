@@ -21,8 +21,6 @@
  */
 // @ts-check
 
-import { RuntimeException } from '../../lib/exceptions.js';
-
 import { Lexer } from './Lexer.js';
 import { Sym } from './Symbol.js';
 import { MethodGenerationContext } from './MethodGenerationContext.js';
@@ -39,63 +37,10 @@ import {
 import { universe } from '../vm/Universe.js';
 
 import { intOrBigInt } from '../../lib/platform.js';
+import { ParseError, ParseErrorWithSymbolList } from '../../lib/exceptions.js';
 
 function isIdentifier(sym) {
   return sym === Sym.Identifier || sym === Sym.Primitive;
-}
-
-function printableSymbol(sym) {
-  return sym === Sym.Integer || sym === Sym.Double || sym >= Sym.STString;
-}
-
-class ParseError {
-  constructor(message, expected, parser) {
-    this.message = message;
-    this.expected = expected;
-
-    this.sourceCoordinate = parser.getCoordinate();
-    this.text = parser.getText();
-    this.currentLine = parser.getLexer().getCurrentLine();
-    this.fileName = parser.getFileName();
-    this.found = parser.getSym();
-  }
-
-  expectedSymbolAsString() {
-    return Sym.toString(this.expected);
-  }
-
-  toString() {
-    let msg = `%(file)s:%(line)d:%(column)d: error: ${this.message}`;
-    let foundStr;
-    if (printableSymbol(this.found)) {
-      foundStr = `${Sym.toString(this.found)} (${this.text})`;
-    } else {
-      foundStr = Sym.toString(this.found);
-    }
-    msg += `: ${this.currentLine}`;
-    const expectedStr = this.expectedSymbolAsString();
-
-    msg = msg.replace('%(file)s', this.fileName);
-    msg = msg.replace('%(line)d', this.sourceCoordinate.startLine);
-    msg = msg.replace('%(column)d', this.sourceCoordinate.startColumn);
-    msg = msg.replace('%(expected)s', expectedStr);
-    msg = msg.replace('%(found)s', foundStr);
-    return msg;
-  }
-}
-
-class ParseErrorWithSymbolList extends ParseError {
-  expectedSymbolAsString() {
-    let sb = '';
-    let deliminator = '';
-
-    for (const s of this.expected) {
-      sb += deliminator;
-      sb += s;
-      deliminator = ', ';
-    }
-    return sb;
-  }
 }
 
 const singleOpSyms = [
@@ -142,7 +87,7 @@ const keywordSelectorSyms = [Sym.Keyword, Sym.KeywordSequence];
 export class Parser {
   constructor(fileContent, fileName) {
     this.fileName = fileName;
-    this.lexer = new Lexer(fileContent);
+    this.lexer = new Lexer(fileContent, this);
     this.sym = Sym.NONE;
     this.text = null;
     this.nextSym = Sym.NONE;
@@ -278,8 +223,7 @@ export class Parser {
   instanceFields(cgenc) {
     if (this.accept(Sym.Or)) {
       while (isIdentifier(this.sym)) {
-        const v = this.variable();
-        cgenc.addInstanceField(universe.symbolFor(v));
+        cgenc.addInstanceField(this.newField(cgenc));
       }
       this.expect(Sym.Or);
     }
@@ -288,8 +232,7 @@ export class Parser {
   classFields(cgenc) {
     if (this.accept(Sym.Or)) {
       while (isIdentifier(this.sym)) {
-        const v = this.variable();
-        cgenc.addClassField(universe.symbolFor(v));
+        cgenc.addClassField(this.newField(cgenc));
       }
       this.expect(Sym.Or);
     }
@@ -305,8 +248,36 @@ export class Parser {
     );
   }
 
+  newField(cgenc) {
+    const name = this.variable();
+    const symbol = universe.symbolFor(name);
+
+    if (cgenc.hasField(symbol)) {
+      const reason = cgenc.isOwnField(symbol)
+        ? 'has already been defined in this class'
+        : 'is already defined in a superclass';
+      throw new ParseError(`Field '${name}' ${reason}.`, Sym.NONE, this);
+    }
+    return symbol;
+  }
+
+  newVariable(mgenc) {
+    const name = this.variable();
+
+    if (mgenc.hasArgOrLocal(name)) {
+      throw new ParseError(`Variable '${name}' shadows another of the same name`, Sym.NONE, this);
+    }
+    return name;
+  }
+
   method(mgenc) {
     this.pattern(mgenc);
+
+    if (mgenc.getHolder().hasMethod(mgenc.getSignature())) {
+      const name = mgenc.getSignature().getString();
+      throw new ParseError(`Method '${name}' has already been defined in this class.`, Sym.NONE, this);
+    }
+
     this.expect(Sym.Equal);
     if (this.sym === Sym.Primitive) {
       mgenc.markAsPrimitive();
@@ -321,7 +292,7 @@ export class Parser {
   }
 
   pattern(mgenc) {
-    mgenc.addArgumentIfAbsent('self'); // TODO: can we do that optionally?
+    mgenc.addArgument('self'); // TODO: can we do that optionally?
     switch (this.sym) {
       case Sym.Identifier:
       case Sym.Primitive:
@@ -342,14 +313,14 @@ export class Parser {
 
   binaryPattern(mgenc) {
     mgenc.setSignature(this.binarySelector());
-    mgenc.addArgumentIfAbsent(this.argument());
+    mgenc.addArgument(this.newVariable(mgenc));
   }
 
   keywordPattern(mgenc) {
     let kw = '';
     do {
       kw += this.keyword();
-      mgenc.addArgumentIfAbsent(this.argument());
+      mgenc.addArgument(this.newVariable(mgenc));
     } while (this.sym === Sym.Keyword);
 
     mgenc.setSignature(universe.symbolFor(kw.toString()));
@@ -398,10 +369,6 @@ export class Parser {
     return s;
   }
 
-  argument() {
-    return this.variable();
-  }
-
   blockContents(mgenc) {
     if (this.accept(Sym.Or)) {
       this.locals(mgenc);
@@ -412,7 +379,7 @@ export class Parser {
 
   locals(mgenc) {
     while (isIdentifier(this.sym)) {
-      mgenc.addLocalIfAbsent(this.variable());
+      mgenc.addLocal(this.newVariable(mgenc));
     }
   }
 
@@ -773,7 +740,7 @@ export class Parser {
     this.expect(Sym.NewBlock);
     const coord = this.getCoordinate();
 
-    mgenc.addArgumentIfAbsent('$blockSelf');
+    mgenc.addArgument('$blockSelf');
 
     if (this.sym === Sym.Colon) {
       this.blockPattern(mgenc);
@@ -805,7 +772,7 @@ export class Parser {
   blockArguments(mgenc) {
     do {
       this.expect(Sym.Colon);
-      mgenc.addArgumentIfAbsent(this.argument());
+      mgenc.addArgument(this.newVariable(mgenc));
     } while (this.sym === Sym.Colon);
   }
 
@@ -845,11 +812,7 @@ export class Parser {
     if (fieldWrite !== null) {
       return fieldWrite;
     }
-    throw new RuntimeException(
-      `${'Neither a variable nor a field found ' + 'in current scope that is named '}${
-        variableName
-      }. Arguments are read-only.`
-    );
+    throw new ParseError(`No such field '${variableName}' in class`, Sym.NONE, this);
   }
 
   getSymbolFromLexer() {

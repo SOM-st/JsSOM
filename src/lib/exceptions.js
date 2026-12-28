@@ -19,6 +19,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
+import { Sym } from '../som/compiler/Symbol.js';
+
 export class IllegalStateException {
   constructor(msg) {
     this.msg = msg;
@@ -33,6 +35,60 @@ export class IllegalStateException {
 
   getMessage() {
     return this.msg;
+  }
+}
+
+function printableSymbol(sym) {
+  return sym === Sym.Integer || sym === Sym.Double || sym >= Sym.STString;
+}
+
+export class ParseError {
+  constructor(message, expected, parser) {
+    this.message = message;
+    this.expected = expected;
+
+    this.sourceCoordinate = parser.getCoordinate();
+    this.text = parser.getText();
+    this.currentLine = parser.getLexer().getCurrentLine();
+    this.fileName = parser.getFileName();
+    this.found = parser.getSym();
+  }
+
+  expectedSymbolAsString() {
+    return Sym.toString(this.expected);
+  }
+
+  toString() {
+    let msg = `%(file)s:%(line)d:%(column)d: error: ${this.message}`;
+    let foundStr;
+    if (printableSymbol(this.found)) {
+      foundStr = `${Sym.toString(this.found)} (${this.text})`;
+    } else {
+      foundStr = Sym.toString(this.found);
+    }
+    msg += `: ${this.currentLine}`;
+    const expectedStr = this.expectedSymbolAsString();
+
+    msg = msg.replace('%(file)s', this.fileName);
+    msg = msg.replace('%(line)d', this.sourceCoordinate.startLine);
+    msg = msg.replace('%(column)d', this.sourceCoordinate.startColumn);
+    msg = msg.replace('%(expected)s', expectedStr);
+    msg = msg.replace('%(found)s', foundStr);
+    return msg;
+  }
+}
+
+export class ParseErrorWithSymbolList extends ParseError {
+  expectedSymbolAsString() {
+    let sb = '';
+    let deliminator = '';
+
+    for (const s of this.expected) {
+      sb += deliminator;
+      sb += s;
+      deliminator = ', ';
+    }
+    return sb;
   }
 }
 

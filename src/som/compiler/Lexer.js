@@ -22,7 +22,7 @@
 // @ts-check
 
 import { Sym } from './Symbol.js';
-import { IllegalStateException } from '../../lib/exceptions.js';
+import { IllegalStateException, ParseError } from '../../lib/exceptions.js';
 
 function isIdentifierChar(c) {
   return /[A-Za-z\d]/.test(c) || c === '_';
@@ -105,11 +105,12 @@ class SourceCoordinate {
 }
 
 export class Lexer {
-  constructor(fileContent) {
+  constructor(fileContent, parser) {
     this.peekDone = false;
     this.state = new LexerState();
     this.stateAfterPeek = null;
     this.fileLines = fileContent.split('\n');
+    this.parser = parser;
   }
 
   makeSourceCoordinate() {
@@ -146,6 +147,8 @@ export class Lexer {
       this.skipWhiteSpace();
       this.skipComment();
     } while (this.endOfLine() || /\s/.test(this.currentChar()) || this.currentChar() === '"');
+
+    this.state.startCoord = this.makeSourceCoordinate();
 
     if (this.currentChar() === "'") {
       this.lexString();
@@ -259,7 +262,7 @@ export class Lexer {
         this.state.text += '\0';
         break;
       default:
-        throw new Error(`Unsupported escape sequence \\${current}`);
+        throw new ParseError(`Unknown escape sequence '\\${current}'`, Sym.NONE, this.parser);
     }
     this.state.linePos += 1;
   }
