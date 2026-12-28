@@ -13,16 +13,13 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "chai": "6.2.2",
     "@eslint/js": "10.0.1",
     "eslint": "10.2.1",
     "eslint-config-prettier": "10.1.8",
-    "eslint-plugin-jest": "29.15.2",
     "eslint-plugin-prettier": "5.5.5",
     "globals": "17.6.0",
-    "typescript-eslint": "8.59.3",
     "prettier": "3.8.3",
-    "mocha": "12.0.0-beta-9.3"
+    "typescript-eslint": "8.59.3"
   },
   "scripts": {
     "browserify": "mkdir -p build && npm run core-lib && npm run browserify:main && npm run browserify:som-core && npm run browserify:core-lib-loader",
@@ -32,7 +29,7 @@
     "clean": "rm -Rf build/*.js",
     "clobber": "rm -Rf build/",
     "core-lib": "git submodule update --init --recursive",
-    "test": "mocha -t 3000 -u bdd ./tests/som/",
+    "test": "node --test ./tests/som/*.js",
     "lint": "npm run lint-check && npm run format-check",
     "lint-check": "eslint src tests",
     "format": "prettier --config .prettierrc --write src tests",
