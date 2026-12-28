@@ -21,6 +21,8 @@
  */
 // @ts-check
 
+import { assert } from '../../lib/assert.js';
+
 export class Node {
   constructor(source) {
     this.parent = null;
@@ -72,10 +74,8 @@ export class Node {
       }
     }
 
-    if (!replaced && this.parent != null) {
-      // eslint-disable-next-line no-debugger
-      debugger; // node was not replaced???
-    }
+    assert(replaced);
+    newNode.parent = parent;
     return newNode;
   }
 

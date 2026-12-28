@@ -53,7 +53,9 @@ export class SMethod extends SInvokable {
   constructor(signature, sourceSection, bodyNode, numberOfTemps) {
     super(signature, null);
     this.sourceSection = sourceSection;
-    this.bodyNode = bodyNode;
+    this.child_body = bodyNode;
+    bodyNode.parent = this;
+
     this.numberOfTemps = numberOfTemps;
   }
 
@@ -67,7 +69,7 @@ export class SMethod extends SInvokable {
 
   invoke(frame, args) {
     const newFrame = new Frame(args, this.numberOfTemps);
-    return this.bodyNode.execute(newFrame, args);
+    return this.child_body.execute(newFrame, args);
   }
 
   toString() {

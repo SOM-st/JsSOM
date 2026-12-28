@@ -26,7 +26,7 @@ import { Node } from './Node.js';
 export class SequenceNode extends Node {
   constructor(expressions, source) {
     super(source);
-    this.children_exprs = expressions;
+    this.children_exprs = this.adopt(expressions);
   }
 
   execute(frame) {
