@@ -23,6 +23,14 @@
 
 import { universe } from '../vm/Universe.js';
 
+export function checkedIndex(index, length) {
+  const i = index.getEmbeddedInteger();
+  if (i < 1 || i > length) {
+    universe.errorExit(`Index ${i} not valid for array of length ${length}.`);
+  }
+  return i - 1;
+}
+
 export function constructEmptyPrimitive(signature) {
   function _empty(_frame, _args) {
     universe.errorExit(`Warning: undefined primitive ${signature.getString()} called`);

@@ -41,7 +41,8 @@ function _methods(_frame, args) {
 }
 
 function _fields(_frame, args) {
-  return args[0].getInstanceFields();
+  // return a copy, to avoid making the set of fields mutable
+  return universe.newArrayFrom(args[0].getInstanceFields().getIndexableFields().slice());
 }
 
 class ClassPrimitives extends Primitives {
