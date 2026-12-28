@@ -19,7 +19,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-import { expect } from 'chai';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { universe } from '../../src/som/vm/Universe.js';
 
 const tests = [
@@ -53,7 +54,7 @@ describe('SomTests', () => {
       universe.setAvoidExit(true);
       universe.interpret(args);
 
-      expect(universe.getLastExitCode()).to.equal(0);
+      assert.equal(universe.getLastExitCode(), 0);
     });
   }
 });

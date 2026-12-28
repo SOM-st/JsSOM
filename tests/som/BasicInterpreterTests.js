@@ -19,7 +19,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-import { expect } from 'chai';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { universe } from '../../src/som/vm/Universe.js';
 
 const integerClass = universe.integerClass;
@@ -117,19 +118,19 @@ const tests = [
 
 function assertEqualsSomValue(expectedValue, expectedType, actualValue) {
   if (expectedType === integerClass) {
-    expect(actualValue.getEmbeddedInteger()).to.equal(expectedValue);
+    assert.equal(actualValue.getEmbeddedInteger(), expectedValue);
     return;
   }
   if (expectedType === doubleClass) {
-    expect(actualValue.getEmbeddedDouble()).to.equal(expectedValue);
+    assert.equal(actualValue.getEmbeddedDouble(), expectedValue);
     return;
   }
   if (expectedType === symbolClass) {
-    expect(actualValue.getString()).to.equal(expectedValue);
+    assert.equal(actualValue.getString(), expectedValue);
     return;
   }
   if (expectedType === classClass) {
-    expect(actualValue.getName().getString()).to.equal(expectedValue);
+    assert.equal(actualValue.getName().getString(), expectedValue);
     return;
   }
   throw new Error('SOM Value handler missing');
@@ -143,8 +144,7 @@ describe('BasicInterpreterTests', () => {
     const expectedResultType = test[3];
 
     it(`should pass ${testClass}>>#${testMethod}`, () => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-      expect(universe).not.to.be.null;
+      assert.notEqual(universe, null);
 
       universe.setAvoidExit(true);
       universe.setupClassPath('core-lib/Smalltalk:core-lib/TestSuite/BasicInterpreterTests');
