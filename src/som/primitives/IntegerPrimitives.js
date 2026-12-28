@@ -125,6 +125,22 @@ function _lessThan(_frame, args) {
   return args[0].primLessThan(args[1]);
 }
 
+function _lessThanOrEqual(_frame, args) {
+  const isLess = args[0].primLessThan(args[1]);
+  return isLess === universe.trueObject ? isLess : args[0].primEquals(args[1]);
+}
+
+function _greaterThanOrEqual(_frame, args) {
+  return args[0].primLessThan(args[1]) === universe.trueObject ? universe.falseObject : universe.trueObject;
+}
+
+function _greaterThan(_frame, args) {
+  if (args[0].primLessThan(args[1]) === universe.trueObject) {
+    return universe.falseObject;
+  }
+  return args[0].primEquals(args[1]) === universe.trueObject ? universe.falseObject : universe.trueObject;
+}
+
 function _fromString(_frame, args) {
   const param = args[1];
   if (!(param instanceof SString)) {
@@ -237,6 +253,9 @@ class IntegerPrimitives extends Primitives {
     this.installInstancePrimitive('=', _equals);
     this.installInstancePrimitive('==', _equalsEquals, true);
     this.installInstancePrimitive('<', _lessThan);
+    this.installInstancePrimitive('<=', _lessThanOrEqual);
+    this.installInstancePrimitive('>=', _greaterThanOrEqual);
+    this.installInstancePrimitive('>', _greaterThan);
     this.installInstancePrimitive('<<', _leftShift);
     this.installInstancePrimitive('bitXor:', _bitXor);
     this.installInstancePrimitive('rem:', _rem);
